@@ -13,6 +13,7 @@ class AddNewDialog(QDialog):
     def __init__(self, parent=None, type: str = None, name: str = None, icon_pmap: QPixmap = None):
         super().__init__(parent)
 
+        self.defaultName = name
         self.dialogButtonBox = None
         self.namePreviewLabel = None
         self.imagePreviewLabel = None
@@ -22,7 +23,7 @@ class AddNewDialog(QDialog):
         self.setMinimumSize(300, 168)
         self.resize(450, 230)
 
-        name = name.removesuffix(".exe").capitalize()
+        labelName = name.removesuffix(".exe").capitalize()
 
         mainLayout = QHBoxLayout()
         mainLayout.setSpacing(20)
@@ -56,7 +57,7 @@ class AddNewDialog(QDialog):
         # Display app name
         self.namePreviewLabel = QLabel()
         self.namePreviewLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.namePreviewLabel.setText(name)
+        self.namePreviewLabel.setText(labelName)
 
         # Add preview image and name to QFrame
         previewFrame.layout().addWidget(self.imagePreviewLabel)
@@ -80,7 +81,7 @@ class AddNewDialog(QDialog):
 
         # Edit app/shortcut name
         self.formNameEdit = QLineEdit()
-        self.formNameEdit.setText(name)
+        self.formNameEdit.setText(labelName)
         self.formNameEdit.setMaxLength(50)
         self.formNameEdit.textChanged.connect(lambda t: self.namePreviewLabel.setText(t))
         formLayout.addRow("Name", self.formNameEdit)
@@ -112,21 +113,23 @@ class AddNewDialog(QDialog):
         icon_img: QPixmap = self.imagePreviewLabel.pixmap()
 
         if file_name and icon_img:
+            file_name = self.defaultName.removesuffix(".exe")
             file_name = f"{file_name}.png"
 
-            sql = f"""
-            INSERT INTO Icons (ImageName, Name, Type) 
-                VALUES ('{file_name}', '{icon_name}', 'App' )
-            """
+            is_ok = True
 
-            insertQuery = QSqlQuery()
+            if IconsModel().exists(self.defaultName):
+                msgBox = QMessageBox()
+                msgBox.setText("Item already exists.\nWould you like to overwrite it?")
+                msgBox.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+                if msgBox.exec():
+                    is_ok = True
+                else:
+                    is_ok = False
 
-            if not insertQuery.exec(sql):
-                QMessageBox.critical(self, "Database Error!", insertQuery.lastError().text())
-            else:
-                file_name = f"Icons/{file_name}"
-                icon_img.save(file_name)
-
+            if is_ok:
+                IconsModel().add_item(file_name, icon_name, self.defaultName, "App")
+                icon_img.save(f"Icons/{file_name}")
                 self.accept()
         else:
             if not file_name:

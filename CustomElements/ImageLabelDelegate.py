@@ -1,4 +1,4 @@
-from PyQt6.QtCore import Qt, QSize
+from PyQt6.QtCore import Qt, QSize, QAbstractItemModel
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import QStyledItemDelegate
 
@@ -8,7 +8,13 @@ class ListImageButtonDelegate(QStyledItemDelegate):
 
         painter.save()
 
-        image_path, text = index.data(Qt.ItemDataRole.UserRole)
+        data = index.data(Qt.ItemDataRole.UserRole)
+        if not data or not isinstance(data, tuple):
+            painter.restore()
+            return
+
+        image_path, text = data
+        image_path = f"Icons/{image_path}"
 
         pixmap = QPixmap(image_path).scaled(64,
                                             64,
