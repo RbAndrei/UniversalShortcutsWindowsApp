@@ -1,12 +1,12 @@
 from enum import Enum
 
-from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtCore import QTimer, Qt, QModelIndex
 from PyQt6.QtSql import QSqlTableModel, QSqlQuery
 from PyQt6.QtWidgets import QMainWindow, QApplication, QDialogButtonBox, QListView
 
 from UniversalShortcuts.CustomElements.AddNewDialog import AddNewDialog
 from UniversalShortcuts.CustomElements.Communication import Communication
-from UniversalShortcuts.CustomElements.CustomSqlModel import CustomSqlMode
+from UniversalShortcuts.CustomElements.CustomSqlModel import CustomSqlModel
 from UniversalShortcuts.CustomElements.FocusedAppDetection import AppDetector, NotificationWidget
 from UniversalShortcuts.CustomElements.ImageLabelDelegate import ListImageButtonDelegate
 from UniversalShortcuts.Models.IconsModel import IconsModel
@@ -26,7 +26,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.iconsModel.init_database()
         self.iconsModel.create_icons_table()
 
-        self.model = CustomSqlMode(self)
+        self.model = CustomSqlModel(self)
         self.model.setTable("Icons")
         self.model.setEditStrategy(QSqlTableModel.EditStrategy.OnManualSubmit)
         self.model.select()
@@ -43,25 +43,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.iconsListView.setItemDelegate(ListImageButtonDelegate(self.iconsListView))
 
         self.modifyBtn.clicked.connect(lambda: self.pagesWidget.setCurrentIndex(PageIndexes.CONFIGS.value))
-
         self.backToMainMenuBtn.clicked.connect(lambda: self.pagesWidget.setCurrentIndex(PageIndexes.MAIN.value))
 
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.detect_and_show_app)
-        self.timer.start(500)
-
-    def detect_and_show_app(self):
-        self.appDetector.get_active_window_name()
-
-        if self.appDetector.process_name:
-            self.notif.show_notification(self.appDetector.process_name)
+        self.addBtn.clicked.connect(self.on_configure_clicked)
 
     def on_configure_clicked(self):
-        addNewDialog = AddNewDialog(self, "App", self.appDetector.process_name, self.appDetector.icon_pmap)
+        addNewDialog = AddNewDialog(self, "App")
         addNewDialog.setWindowTitle("Add New App")
-        print(addNewDialog.exec())
-
-
+        if addNewDialog.exec():
+            self.model.select()
 
 app = QApplication([])
 

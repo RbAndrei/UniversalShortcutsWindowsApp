@@ -4,7 +4,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtSql import QSqlTableModel
 
 
-class CustomSqlMode(QSqlTableModel):
+class CustomSqlModel(QSqlTableModel):
     def data(self, idx, role = ...):
         if role == Qt.ItemDataRole.UserRole:
             icon_name = super().data(self.index(idx.row(), 2))

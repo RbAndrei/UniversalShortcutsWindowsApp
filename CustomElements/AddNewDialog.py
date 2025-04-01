@@ -1,29 +1,33 @@
+from cProfile import label
 from typing import override
 
-from PyQt6.QtCore import Qt, QFile
+from PyQt6.QtCore import Qt, QFile, QTimer
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtSql import QSqlQuery
 from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QWidget, QSizePolicy, QFormLayout, \
     QLineEdit, QSpacerItem, QDialogButtonBox, QErrorMessage, QMessageBox
 
+from UniversalShortcuts.CustomElements.CustomSqlModel import CustomSqlModel
+from UniversalShortcuts.CustomElements.FocusedAppDetection import AppDetector
 from UniversalShortcuts.Models.IconsModel import IconsModel
 
 
 class AddNewDialog(QDialog):
-    def __init__(self, parent=None, type: str = None, name: str = None, icon_pmap: QPixmap = None):
+    def __init__(self, parent=None, type: str = None):
         super().__init__(parent)
 
-        self.defaultName = name
-        self.dialogButtonBox = None
-        self.namePreviewLabel = None
-        self.imagePreviewLabel = None
-        self.setupUi(type, name, icon_pmap)
+        self.appDetector: AppDetector = AppDetector()
+        self.defaultName = None
+        self.dialogButtonBox: QDialogButtonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        self.namePreviewLabel: QLabel = QLabel()
+        self.imagePreviewLabel: QLabel = QLabel()
+        self.setupUi(type)
 
-    def setupUi(self, type: str = None, name: str = None, icon_pmap: QPixmap = None):
+    def setupUi(self, type: str = None):
         self.setMinimumSize(300, 168)
         self.resize(450, 230)
 
-        labelName = name.removesuffix(".exe").capitalize()
+        labelName = None
 
         mainLayout = QHBoxLayout()
         mainLayout.setSpacing(20)
@@ -43,21 +47,19 @@ class AddNewDialog(QDialog):
                 QFrame#previewFrame { 
                     border: 1px solid #c0c0c0; 
                 }"""
-                                   )
+        )
 
         previewLayout.addWidget(previewFrame)
         # Add expanding vertical spacer after QFrame. This will keep QFrame at a consistent size
         previewLayout.addSpacerItem(QSpacerItem(0, 0, QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding))
 
         # Display app icon
-        self.imagePreviewLabel = QLabel()
         self.imagePreviewLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.imagePreviewLabel.setPixmap(icon_pmap.scaled(80, 80, Qt.AspectRatioMode.KeepAspectRatio))
 
         # Display app name
-        self.namePreviewLabel = QLabel()
         self.namePreviewLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.namePreviewLabel.setText(labelName)
+        if labelName:
+            self.namePreviewLabel.setText(labelName)
 
         # Add preview image and name to QFrame
         previewFrame.layout().addWidget(self.imagePreviewLabel)
@@ -96,7 +98,6 @@ class AddNewDialog(QDialog):
         formAndButtonsLayout = QVBoxLayout()
         formAndButtonsLayout.addLayout(formLayout)
 
-        self.dialogButtonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         self.dialogButtonBox.accepted.connect(self.save)
         self.dialogButtonBox.destroyed.connect(self.reject)
         self.dialogButtonBox.rejected.connect(self.reject)
@@ -105,6 +106,24 @@ class AddNewDialog(QDialog):
         mainLayout.addLayout(formAndButtonsLayout)
 
         self.setLayout(mainLayout)
+
+        self.detectionTimer = QTimer(self)
+        self.detectionTimer.timeout.connect(self.detect)
+        self.detectionTimer.start(500)
+
+    def detect(self):
+        self.appDetector.get_active_window_name()
+
+        if self.appDetector.process_name:
+            self.defaultName = self.appDetector.process_name
+
+            labelName: str = str(self.appDetector.process_name).removesuffix(".exe").capitalize()
+
+            self.namePreviewLabel.setText(labelName)
+            self.formNameEdit.setText(labelName)
+            self.imagePreviewLabel.setPixmap(self.appDetector.icon_pmap.scaled(80, 80, Qt.AspectRatioMode.KeepAspectRatio))
+
+            self.appDetector.clear()
 
     def save(self):
 
@@ -132,7 +151,9 @@ class AddNewDialog(QDialog):
                 icon_img.save(f"Icons/{file_name}")
                 self.accept()
         else:
-            if not file_name:
+            if not self.defaultName:
+                error_msg: str = "Please select an application!"
+            elif not file_name:
                 error_msg: str = "Please fill in the name field!"
             elif not icon_img:
                 error_msg: str = "Please provide an image!"

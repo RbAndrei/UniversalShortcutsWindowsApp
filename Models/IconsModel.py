@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QMessageBox
 class IconsModel(QStandardItemModel):
     def __init__(self):
         super().__init__()
-        self.db = None
+        self.db: QSqlDatabase = QSqlDatabase()
 
     def init_database(self):
         self.db = QSqlDatabase.addDatabase("QSQLITE")
@@ -43,6 +43,8 @@ class IconsModel(QStandardItemModel):
 
         if not query.exec():
             print("Error inserting/replacing element:", query.lastError().text())
+
+        self.db.commit()
 
     def exists(self, default_name: str) -> bool:
         result: bool = False
