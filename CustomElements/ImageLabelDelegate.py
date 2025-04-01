@@ -1,9 +1,13 @@
-from PyQt6.QtCore import Qt, QSize, QAbstractItemModel
-from PyQt6.QtGui import QPixmap
-from PyQt6.QtWidgets import QStyledItemDelegate
+from PyQt6.QtCore import Qt, QSize, QRect
+from PyQt6.QtGui import QPixmap, QColor
+from PyQt6.QtWidgets import QStyledItemDelegate, QStyle, QMainWindow, QListView
 
 
 class ListImageButtonDelegate(QStyledItemDelegate):
+    def __init__(self, list):
+        super().__init__()
+        self.list: QListView = list
+    
     def paint(self, painter, option, index):
 
         painter.save()
@@ -15,6 +19,23 @@ class ListImageButtonDelegate(QStyledItemDelegate):
 
         image_path, text = data
         image_path = f"Icons/{image_path}"
+
+        row_count: int = int(self.list.viewport().height() / option.rect.height())
+
+        curr_row = int(index.row() % row_count)
+        curr_column = int(index.row() / row_count)
+
+        if row_count % 2 != 0:
+            if index.row() % 2 != 0:
+                painter.fillRect(option.rect, QColor("#333131"))
+        else:
+            if curr_row % 2 == 0 and curr_column % 2 != 0:
+                painter.fillRect(option.rect, QColor("#333131"))
+            elif curr_row % 2 != 0 and curr_column % 2 == 0:
+                painter.fillRect(option.rect, QColor("#333131"))
+
+        if option.state & QStyle.StateFlag.State_MouseOver:
+            painter.fillRect(option.rect, QColor("#242323"))
 
         pixmap = QPixmap(image_path).scaled(64,
                                             64,
@@ -31,8 +52,9 @@ class ListImageButtonDelegate(QStyledItemDelegate):
 
         painter.restore()
 
+
     def sizeHint(self, option, index):
-        return QSize(100, 120)
+        return QSize(100, 100)
 
     def setModelData(self, editor, model, index):
         return

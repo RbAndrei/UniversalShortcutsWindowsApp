@@ -1,8 +1,8 @@
 from enum import Enum
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import QTimer, Qt
 from PyQt6.QtSql import QSqlTableModel, QSqlQuery
-from PyQt6.QtWidgets import QMainWindow, QApplication, QDialogButtonBox
+from PyQt6.QtWidgets import QMainWindow, QApplication, QDialogButtonBox, QListView
 
 from UniversalShortcuts.CustomElements.AddNewDialog import AddNewDialog
 from UniversalShortcuts.CustomElements.Communication import Communication
@@ -31,21 +31,16 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.model.setEditStrategy(QSqlTableModel.EditStrategy.OnManualSubmit)
         self.model.select()
 
-        # query = QSqlQuery()
-        # query.prepare("""SELECT IconName, ImageName FROM Icons WHERE Type = 'App'""")
-        # if not query.exec():
-        #     print("Error model query:", query.lastError().text())
-        #
-        # self.model.setQuery(query)
-
-
         self.notif = NotificationWidget(parent=self, model=self.iconsModel, communication=self.communication)
         self.notif.button_box.button(QDialogButtonBox.StandardButton.No).clicked.connect(self.appDetector.clear)
 
         self.communication.configSig.connect(self.on_configure_clicked)
 
         self.iconsListView.setModel(self.model)
-        self.iconsListView.setItemDelegate(ListImageButtonDelegate())
+        self.iconsListView.setMouseTracking(True)
+        self.iconsListView.setSpacing(0)
+        self.iconsListView.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        self.iconsListView.setItemDelegate(ListImageButtonDelegate(self.iconsListView))
 
         self.modifyBtn.clicked.connect(lambda: self.pagesWidget.setCurrentIndex(PageIndexes.CONFIGS.value))
 
