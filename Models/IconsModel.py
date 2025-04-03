@@ -23,6 +23,8 @@ class IconsModel(QStandardItemModel):
             )
             sys.exit(1)
 
+        self.create_icons_table()
+
     def add_item(self, file_name: str, icon_name: str, default_name: str, type: str):
         query = QSqlQuery()
 
@@ -96,6 +98,21 @@ class IconsModel(QStandardItemModel):
             print("Could not delete item: ", query.lastError().text())
             return
 
+    def get_item(self, default_name: str) -> tuple[str, str]:
+        sql="""SELECT ImageName, IconName FROM Icons WHERE DefaultName = :default_name"""
+
+        query = QSqlQuery()
+        query.prepare(sql)
+        query.bindValue(":default_name", default_name)
+
+        if not query.exec():
+            print(f"Getting item {default_name} failed: ", query.lastError().text())
+            return None
+
+        if not query.next():
+            print(f"Item {default_name} could not be retrieved.")
+
+        return query.value(0), query.value(1)
 
     def exists(self, default_name: str) -> bool:
         result: bool = False

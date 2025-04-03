@@ -5,10 +5,10 @@ from PyQt6.QtGui import QMouseEvent, QCursor
 from PyQt6.QtSql import QSqlTableModel, QSqlQuery
 from PyQt6.QtWidgets import QMainWindow, QApplication, QAbstractItemView, QDialog, QMessageBox, QErrorMessage
 
-from UniversalShortcuts.CustomElements.AddNewDialog import AddNewDialog
+from UniversalShortcuts.CustomElements.AddEditDialog import AddEditDialog
 from UniversalShortcuts.CustomElements.CustomSqlModel import CustomSqlModel
 from UniversalShortcuts.CustomElements.FocusedAppDetection import AppDetector
-from UniversalShortcuts.CustomElements.ImageLabelDelegate import ListImageButtonDelegate
+from UniversalShortcuts.CustomElements.ListImageButtonDelegate import ListImageButtonDelegate
 from UniversalShortcuts.Models.IconsModel import IconsModel
 from UniversalShortcuts.UI.MainWindow import Ui_MainWindow
 
@@ -57,8 +57,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.currIconName = default_name
 
     def on_edit_clicked(self):
-        editDialog = AddNewDialog(self, "App")
-        editDialog.exec()
+        editDialog = AddEditDialog(self, type="App", action=AddEditDialog.Actions.EDIT, default_name=self.currIconName)
+        if editDialog.exec():
+            self.model.select()
 
     def on_delete_clicked(self):
         if self.currIconName:
@@ -78,10 +79,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.currIconName = None
         self.iconBtnsWidget.setCurrentIndex(0)
 
-
-
     def on_configure_clicked(self):
-        addNewDialog = AddNewDialog(self, "App")
+        addNewDialog = AddEditDialog(self, type="App", action=AddEditDialog.Actions.ADD)
         addNewDialog.setWindowTitle("Add New App")
         if addNewDialog.exec():
             self.model.select()

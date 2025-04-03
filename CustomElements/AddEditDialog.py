@@ -1,29 +1,50 @@
-from cProfile import label
-from typing import override
+from enum import Enum
+from tkinter import image_names
 
-from PyQt6.QtCore import Qt, QFile, QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QPixmap
-from PyQt6.QtSql import QSqlQuery
 from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QWidget, QSizePolicy, QFormLayout, \
-    QLineEdit, QSpacerItem, QDialogButtonBox, QErrorMessage, QMessageBox
+    QLineEdit, QSpacerItem, QDialogButtonBox, QMessageBox
 
-from UniversalShortcuts.CustomElements.CustomSqlModel import CustomSqlModel
 from UniversalShortcuts.CustomElements.FocusedAppDetection import AppDetector
 from UniversalShortcuts.Models.IconsModel import IconsModel
 
+class AddEditDialog(QDialog):
+    class Actions(Enum):
+        """
+        Enum containing actions that this type of dialog can perform.
+        """
+        ADD = 0
+        EDIT = 1
 
-class AddNewDialog(QDialog):
-    def __init__(self, parent=None, type: str = None):
+    def __init__(self, parent=None, type: str = None, action: Actions = Actions.ADD, default_name: str = None):
         super().__init__(parent)
 
         self.appDetector: AppDetector = AppDetector()
-        self.defaultName = None
+        self.defaultName = default_name
         self.dialogButtonBox: QDialogButtonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         self.namePreviewLabel: QLabel = QLabel()
         self.imagePreviewLabel: QLabel = QLabel()
-        self.setupUi(type)
 
-    def setupUi(self, type: str = None):
+        self.setupUi(type, action)
+        self.configure(action)
+
+    def configure(self, action:Actions = Actions.ADD):
+        if action == self.Actions.ADD:
+            self.detectionTimer = QTimer(self)
+            self.detectionTimer.timeout.connect(self.detect)
+            self.detectionTimer.start(500)
+        elif action == self.Actions.EDIT:
+            if self.defaultName:
+                img_name, icon_name = IconsModel().get_item(self.defaultName)
+                self.namePreviewLabel.setText(icon_name)
+                self.formNameEdit.setText(icon_name)
+                icon_pmap = QPixmap()
+                icon_pmap.load(f"Icons/{img_name}")
+                self.imagePreviewLabel.setPixmap(icon_pmap.scaled(80, 80, Qt.AspectRatioMode.KeepAspectRatio))
+            else: self.reject()
+
+    def setupUi(self, type: str = None, action: Actions = Actions.ADD):
         self.setMinimumSize(300, 168)
         self.resize(450, 230)
 
@@ -34,7 +55,7 @@ class AddNewDialog(QDialog):
 
         # Layout to contain the QFrame widget, center it vertically and horizontally, and maintain constant size
         previewLayout = QVBoxLayout()
-        # Add expanding vertical spacer before QFrame
+        # Add expanding vertical spacer before QFrame. This, together with the next spacer, will keep QFrame at a constant size.
         previewLayout.addSpacerItem(QSpacerItem(0, 0, QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding))
 
         # QFrame widget in which the app icon and name will be arranged. This gives them a border
@@ -50,7 +71,7 @@ class AddNewDialog(QDialog):
         )
 
         previewLayout.addWidget(previewFrame)
-        # Add expanding vertical spacer after QFrame. This will keep QFrame at a consistent size
+        # Add expanding vertical spacer after QFrame. This, together with the previous spacer, will keep QFrame at a constant size
         previewLayout.addSpacerItem(QSpacerItem(0, 0, QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding))
 
         # Display app icon
@@ -81,7 +102,7 @@ class AddNewDialog(QDialog):
         # Form layout for user input fields
         formLayout = QFormLayout()
 
-        # Edit app/shortcut name
+        # Edit line for app/shortcut name
         self.formNameEdit = QLineEdit()
         self.formNameEdit.setText(labelName)
         self.formNameEdit.setMaxLength(50)
@@ -92,9 +113,10 @@ class AddNewDialog(QDialog):
             formContentEdit = QLineEdit()
             formLayout.addRow("Key Combination", formContentEdit)
 
-        # Layout that encapsulates both the form layout created above and the
-        # QDialogButton widget at the bottom of the dialog
-
+        """
+        Layout that encapsulates both the form layout created above and the
+        QDialogButton widget at the bottom of the dialog
+        """
         formAndButtonsLayout = QVBoxLayout()
         formAndButtonsLayout.addLayout(formLayout)
 
@@ -107,9 +129,6 @@ class AddNewDialog(QDialog):
 
         self.setLayout(mainLayout)
 
-        self.detectionTimer = QTimer(self)
-        self.detectionTimer.timeout.connect(self.detect)
-        self.detectionTimer.start(500)
 
     def detect(self):
         self.appDetector.get_active_window_name()
