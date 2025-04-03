@@ -1,9 +1,9 @@
 from enum import Enum
 
 from PyQt6.QtCore import QTimer, Qt, QModelIndex
-from PyQt6.QtGui import QMouseEvent, QCursor
+from PyQt6.QtGui import QMouseEvent, QCursor, QAction, QIcon
 from PyQt6.QtSql import QSqlTableModel, QSqlQuery
-from PyQt6.QtWidgets import QMainWindow, QApplication, QAbstractItemView, QDialog, QMessageBox, QErrorMessage
+from PyQt6.QtWidgets import QMainWindow, QApplication, QAbstractItemView, QDialog, QMessageBox, QErrorMessage, QMenu
 
 from UniversalShortcuts.CustomElements.AddEditDialog import AddEditDialog
 from UniversalShortcuts.CustomElements.CustomSqlModel import CustomSqlModel
@@ -27,6 +27,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.iconsModel.init_database()
         self.iconsModel.create_icons_table()
 
+        self.addNewAction = QAction("Add New")
+        self.addNewAction.triggered.connect(self.on_add_new_clicked)
+        self.configShortcutsAction = QAction("Configure Shortcuts")
+        self.configShortcutsAction.triggered.connect(self.on_config_shortcuts_clicked)
+        self.editAction = QAction("Edit")
+        self.editAction.triggered.connect(self.on_edit_clicked)
+        self.deleteAction = QAction("Delete")
+        self.deleteAction.triggered.connect(self.on_delete_clicked)
+
         self.model = CustomSqlModel(self)
         self.model.setTable("Icons")
         self.model.setEditStrategy(QSqlTableModel.EditStrategy.OnManualSubmit)
@@ -40,6 +49,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.iconsListView.setCurrentIndex(QModelIndex())
         self.iconsListView.focusCleared.connect(self.on_focus_cleared)
         self.iconsListView.iconPressed.connect(self.on_icon_pressed)
+        self.iconsListView.emptyPressed.connect(self.on_empty_pressed)
 
         self.modifyBtn.clicked.connect(lambda: self.pagesWidget.setCurrentIndex(PageIndexes.CONFIGS.value))
         self.backToMainMenuBtn.clicked.connect(lambda: self.pagesWidget.setCurrentIndex(PageIndexes.MAIN.value))
@@ -47,7 +57,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.editIconBtn.clicked.connect(self.on_edit_clicked)
         self.deleteIconBtn.clicked.connect(self.on_delete_clicked)
 
-        self.addBtn.clicked.connect(self.on_configure_clicked)
+        self.addBtn.clicked.connect(self.on_add_new_clicked)
 
     def on_focus_cleared(self):
         self.iconBtnsWidget.setCurrentIndex(0)
@@ -55,6 +65,26 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def on_icon_pressed(self, default_name: str, mouse_button: str):
         self.iconBtnsWidget.setCurrentIndex(1)
         self.currIconName = default_name
+        if mouse_button == Qt.MouseButton.RightButton.name:
+            cmenu = QMenu()
+            cmenu.addAction(self.configShortcutsAction)
+            cmenu.addAction(self.editAction)
+            cmenu.addAction(self.deleteAction)
+
+            img_name, _ = self.iconsModel.get_item(default_name)
+            if img_name:
+                img_name = f"Icons/{img_name}"
+                self.configShortcutsAction.setIcon(QIcon(img_name))
+            else:
+                self.configShortcutsAction.setIcon(QIcon())
+
+            cmenu.exec(QCursor.pos())
+
+    def on_empty_pressed(self, mouse_button: str):
+        if mouse_button == Qt.MouseButton.RightButton.name:
+            cmenu = QMenu()
+            cmenu.addAction(self.addNewAction)
+            cmenu.exec(QCursor.pos())
 
     def on_edit_clicked(self):
         editDialog = AddEditDialog(self, type="App", action=AddEditDialog.Actions.EDIT, default_name=self.currIconName)
@@ -79,11 +109,14 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.currIconName = None
         self.iconBtnsWidget.setCurrentIndex(0)
 
-    def on_configure_clicked(self):
+    def on_add_new_clicked(self):
         addNewDialog = AddEditDialog(self, type="App", action=AddEditDialog.Actions.ADD)
         addNewDialog.setWindowTitle("Add New App")
         if addNewDialog.exec():
             self.model.select()
+
+    def on_config_shortcuts_clicked(self):
+        print("Configure shortcuts")
 
     def mousePressEvent(self, e):
         self.iconBtnsWidget.setCurrentIndex(0)
