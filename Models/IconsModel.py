@@ -1,7 +1,8 @@
+import os.path
 import sys
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QStandardItemModel, QStandardItem
+from PyQt6.QtGui import QStandardItemModel, QStandardItem, QAction
 from PyQt6.QtSql import QSqlQuery, QSqlDatabase, QSql
 from PyQt6.QtWidgets import QMessageBox
 
@@ -45,6 +46,56 @@ class IconsModel(QStandardItemModel):
             print("Error inserting/replacing element:", query.lastError().text())
 
         self.db.commit()
+
+    def delete_item(self, default_name: str):
+        sql = """SELECT ImageName FROM Icons WHERE DefaultName = :default_name"""
+
+        query = QSqlQuery()
+        query.prepare(sql)
+        query.bindValue(":default_name", default_name)
+
+        if not query.exec():
+            print(f"Delete: Error finding element with DefaultName={default_name}: ", query.lastError().text())
+            return
+
+        if query.next():
+            img_name = query.value(0)
+        else:
+            print(f"No element having default name {default_name} found.")
+            return
+
+        sql = """SELECT COUNT(*) FROM ICONS WHERE ImageName = :image_name"""
+
+        query.clear()
+        query.prepare(sql)
+        query.bindValue(":image_name", img_name)
+
+        if not query.exec():
+            print(f"Image Count: Error counting rows that use {img_name}", query.lastError().text())
+            return
+
+        rowsWithImg = None
+        if query.next():
+            rowsWithImg = query.value(0)
+        else:
+            print("SELECT COUNT(*) query returned nothing.")
+            return
+
+        if rowsWithImg == 1:
+            img_name = f"Icons/{img_name}"
+            if os.path.exists(img_name):
+                os.remove(img_name)
+
+        sql = """DELETE FROM Icons WHERE DefaultName = :default_name"""
+
+        query.clear()
+        query.prepare(sql)
+        query.bindValue(":default_name", default_name)
+
+        if not query.exec():
+            print("Could not delete item: ", query.lastError().text())
+            return
+
 
     def exists(self, default_name: str) -> bool:
         result: bool = False

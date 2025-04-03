@@ -1,5 +1,7 @@
-from PyQt6.QtCore import Qt, QSize, QRect
-from PyQt6.QtGui import QPixmap, QColor
+import typing
+
+from PyQt6.QtCore import Qt, QSize, QRect, QEvent
+from PyQt6.QtGui import QPixmap, QColor, QMouseEvent
 from PyQt6.QtWidgets import QStyledItemDelegate, QStyle, QMainWindow, QListView
 
 
@@ -17,7 +19,7 @@ class ListImageButtonDelegate(QStyledItemDelegate):
             painter.restore()
             return
 
-        image_path, text = data
+        image_path, text, _ = data
         image_path = f"Icons/{image_path}"
 
         row_count: int = int(self.list.viewport().height() / option.rect.height())
@@ -34,7 +36,7 @@ class ListImageButtonDelegate(QStyledItemDelegate):
             elif curr_row % 2 != 0 and curr_column % 2 == 0:
                 painter.fillRect(option.rect, QColor("#333131"))
 
-        if option.state & QStyle.StateFlag.State_MouseOver:
+        if option.state & (QStyle.StateFlag.State_MouseOver | QStyle.StateFlag.State_HasFocus):
             painter.fillRect(option.rect, QColor("#242323"))
 
         pixmap = QPixmap(image_path).scaled(64,
@@ -51,7 +53,6 @@ class ListImageButtonDelegate(QStyledItemDelegate):
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, text)
 
         painter.restore()
-
 
     def sizeHint(self, option, index):
         return QSize(100, 100)
