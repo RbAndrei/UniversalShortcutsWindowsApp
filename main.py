@@ -9,6 +9,7 @@ from UniversalShortcuts.CustomElements.AddEditDialog import AddEditDialog
 from UniversalShortcuts.CustomElements.CustomSqlModel import CustomSqlModel
 from UniversalShortcuts.CustomElements.FocusedAppDetection import AppDetector
 from UniversalShortcuts.CustomElements.ListImageButtonDelegate import ListImageButtonDelegate
+from UniversalShortcuts.CustomElements.ProjectGlobals import IconType, Paths
 from UniversalShortcuts.Models.IconsModel import IconsModel
 from UniversalShortcuts.UI.MainWindow import Ui_MainWindow
 
@@ -21,7 +22,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         super().__init__()
         self.setupUi(self)
         self.appDetector = AppDetector()
-        self.currIconName = None
+        self.currDefaultName = None
+        self.currIconType: IconType = IconType.APP
+        self.parentDefaultName = None
 
         self.iconsModel = IconsModel()
         self.iconsModel.init_database()
@@ -38,6 +41,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         self.model = CustomSqlModel(self)
         self.model.setTable("Icons")
+        self.model.setFilter("Type='%s'" % IconType.APP.value)
         self.model.setEditStrategy(QSqlTableModel.EditStrategy.OnManualSubmit)
         self.model.select()
 
@@ -52,8 +56,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.iconsListView.emptyPressed.connect(self.on_empty_pressed)
 
         self.modifyBtn.clicked.connect(lambda: self.pagesWidget.setCurrentIndex(PageIndexes.CONFIGS.value))
-        self.backToMainMenuBtn.clicked.connect(lambda: self.pagesWidget.setCurrentIndex(PageIndexes.MAIN.value))
+        self.backToMainMenuBtn.clicked.connect(self.on_back_btn_clicked)
 
+        self.shortcutConfigBtn.clicked.connect(self.on_config_shortcuts_clicked)
         self.editIconBtn.clicked.connect(self.on_edit_clicked)
         self.deleteIconBtn.clicked.connect(self.on_delete_clicked)
 
@@ -64,16 +69,26 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
     def on_icon_pressed(self, default_name: str, mouse_button: str):
         self.iconBtnsWidget.setCurrentIndex(1)
-        self.currIconName = default_name
+        self.currDefaultName = default_name
+
+        img_name = None
+        idx = self.iconsListView.indexAt(self.iconsListView.mapFromGlobal(QCursor.pos()))
+        if idx.isValid():
+            img_name, _, _ = idx.data(Qt.ItemDataRole.UserRole)
+            img_name = Paths.ICON_FOLDER.value + img_name
+            self.shortcutConfigBtn.setIcon(QIcon(img_name))
+        else:
+            self.shortcutConfigBtn.setIcon(QIcon())
+
         if mouse_button == Qt.MouseButton.RightButton.name:
             cmenu = QMenu()
-            cmenu.addAction(self.configShortcutsAction)
+            cmenu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            if self.currIconType == IconType.APP:
+                cmenu.addAction(self.configShortcutsAction)
             cmenu.addAction(self.editAction)
             cmenu.addAction(self.deleteAction)
 
-            img_name, _ = self.iconsModel.get_item(default_name)
             if img_name:
-                img_name = f"Icons/{img_name}"
                 self.configShortcutsAction.setIcon(QIcon(img_name))
             else:
                 self.configShortcutsAction.setIcon(QIcon())
@@ -83,40 +98,61 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def on_empty_pressed(self, mouse_button: str):
         if mouse_button == Qt.MouseButton.RightButton.name:
             cmenu = QMenu()
+            cmenu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             cmenu.addAction(self.addNewAction)
             cmenu.exec(QCursor.pos())
 
     def on_edit_clicked(self):
-        editDialog = AddEditDialog(self, type="App", action=AddEditDialog.Actions.EDIT, default_name=self.currIconName)
+        editDialog = AddEditDialog(self, type=self.currIconType, action=AddEditDialog.Actions.EDIT, default_name=self.currDefaultName)
         if editDialog.exec():
             self.model.select()
 
     def on_delete_clicked(self):
-        if self.currIconName:
+        if self.currDefaultName:
             deleteMsgBox = QMessageBox(self)
             deleteMsgBox.layout().setAlignment(Qt.AlignmentFlag.AlignCenter)
+            deleteMsgBox.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             deleteMsgBox.setWindowTitle("Delete Diag")
-            deleteMsgBox.setText(f"Delete {self.currIconName}?")
+            if self.currIconType == IconType.SHORTCUT:
+                deleteMsgBox.setText("Delete this Shortcut?")
+            else:
+                deleteMsgBox.setText("Delete this App?")
 
             deleteMsgBox.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
             btn_val = deleteMsgBox.exec()
             if btn_val == QMessageBox.StandardButton.Yes:
-                self.iconsModel.delete_item(self.currIconName)
+                self.iconsModel.delete_item(self.currDefaultName)
                 self.model.select()
         else:
             QErrorMessage(self).showMessage("Nothing is selected!")
 
-        self.currIconName = None
+        self.currDefaultName = None
         self.iconBtnsWidget.setCurrentIndex(0)
 
     def on_add_new_clicked(self):
-        addNewDialog = AddEditDialog(self, type="App", action=AddEditDialog.Actions.ADD)
-        addNewDialog.setWindowTitle("Add New App")
+        addNewDialog = AddEditDialog(self, type=self.currIconType, action=AddEditDialog.Actions.ADD, parent_default_name=self.parentDefaultName)
         if addNewDialog.exec():
             self.model.select()
 
     def on_config_shortcuts_clicked(self):
-        print("Configure shortcuts")
+        if self.currDefaultName and self.currIconType != IconType.SHORTCUT:
+            self.model.setFilter("ParentID='%s'" % self.currDefaultName)
+            self.model.select()
+            self.currIconType = IconType.SHORTCUT
+            self.parentDefaultName = self.currDefaultName
+            self.currDefaultName = None
+            self.shortcutConfigBtn.setVisible(False)
+            self.iconBtnsWidget.setCurrentIndex(0)
+
+    def on_back_btn_clicked(self):
+        if self.currIconType == IconType.APP:
+            self.pagesWidget.setCurrentIndex(PageIndexes.MAIN.value)
+        elif self.currIconType == IconType.SHORTCUT:
+            self.currIconType = IconType.APP
+            self.parentDefaultName = None
+            self.model.setFilter("Type='%s'" % IconType.APP.value)
+            self.model.select()
+            self.shortcutConfigBtn.setVisible(True)
 
     def mousePressEvent(self, e):
         self.iconBtnsWidget.setCurrentIndex(0)

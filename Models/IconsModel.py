@@ -4,7 +4,9 @@ import sys
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QStandardItemModel, QStandardItem, QAction
 from PyQt6.QtSql import QSqlQuery, QSqlDatabase, QSql
-from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtWidgets import QMessageBox, QErrorMessage
+
+from UniversalShortcuts.CustomElements.ProjectGlobals import IconType, Paths
 
 
 class IconsModel(QStandardItemModel):
@@ -25,24 +27,60 @@ class IconsModel(QStandardItemModel):
 
         self.create_icons_table()
 
-    def add_item(self, file_name: str, icon_name: str, default_name: str, type: str):
+    def add_item(self, default_name: str, type: IconType, img_file_name: str = None, icon_name: str = None, parent_id : str = None, content : str = None):
         query = QSqlQuery()
 
+        errMsgBox = QMessageBox()
+        errMsgBox.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        errMsgBox.setStandardButtons(QMessageBox.StandardButton.Ok)
+        errMsgBox.setWindowTitle("Error Adding Item")
+
+        if type == IconType.SHORTCUT and not parent_id:
+            errMsgBox.setText("Added Shortcut does not have a valid parent.")
+            errMsgBox.exec()
+            return
+
+        elif type == IconType.SHORTCUT and parent_id:
+            sql = """
+            SELECT EXISTS (
+            SELECT 1 FROM Icons WHERE DefaultName = :default_name
+            )
+            """
+            query.prepare(sql)
+            query.bindValue(":default_name", parent_id)
+            if not query.exec():
+                errMsgBox.setText("Query syntax error while finding parent of Shortcut:\n", query.lastError().text())
+                errMsgBox.exec()
+                return
+            if not query.next():
+                errMsgBox.setText("Error finding parent of Shortcut, nothing in query.next() idk how.")
+                errMsgBox.exec()
+                return
+
+            if query.value(0) == 0:
+                errMsgBox.setText(f"Parent with id {parent_id} does not exist.")
+                errMsgBox.exec()
+                return
+
         sql = """
-        INSERT INTO Icons (ImageName, IconName, DefaultName, Type) 
-            VALUES (:file_name, :icon_name, :default_name, :type )
+        INSERT INTO Icons (ImageName, IconName, DefaultName, Type, ParentID, Content) 
+            VALUES (:img_file_name, :icon_name, :default_name, :type, :parent_id, :content)
             ON CONFLICT (DefaultName) DO UPDATE SET
                 ImageName = excluded.ImageName,
                 IconName = excluded.IconName,
                 DefaultName = excluded.DefaultName,
-                Type = excluded.Type;
+                Type = excluded.Type,
+                ParentID = excluded.ParentID,
+                Content = excluded.Content;
         """
 
         query.prepare(sql)
-        query.bindValue(':file_name', file_name)
+        query.bindValue(':img_file_name', img_file_name)
         query.bindValue(':icon_name', icon_name)
         query.bindValue(':default_name', default_name)
-        query.bindValue(':type', type)
+        query.bindValue(':type', type.value)
+        query.bindValue(':parent_id', parent_id)
+        query.bindValue(':content', content)
 
         if not query.exec():
             print("Error inserting/replacing element:", query.lastError().text())
@@ -84,7 +122,7 @@ class IconsModel(QStandardItemModel):
             return
 
         if rowsWithImg == 1:
-            img_name = f"Icons/{img_name}"
+            img_name = Paths.ICON_FOLDER.value + img_name
             if os.path.exists(img_name):
                 os.remove(img_name)
 
@@ -146,8 +184,8 @@ class IconsModel(QStandardItemModel):
             Type VARCHAR(50),
             Content VARCHAR(50),
             ListIndex INTEGER,
-            ParentID INTEGER,
-            FOREIGN KEY (ParentID) REFERENCES Icons(IconID)
+            ParentID VARCHAR(50),
+            FOREIGN KEY (ParentID) REFERENCES Icons(DefaultName) ON DELETE CASCADE
         )
         """
         if not query.exec(sql):
