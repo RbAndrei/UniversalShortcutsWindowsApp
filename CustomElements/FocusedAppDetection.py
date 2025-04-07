@@ -86,6 +86,7 @@ class NotificationWidget(QWidget):
 
 class AppDetector:
     def __init__(self):
+        self.process_pid = None
         self.icon_pmap = None
         self.process_exe = None
         self.process_name = None
@@ -101,12 +102,13 @@ class AppDetector:
                 process = psutil.Process(pid)
 
                 if self.curr_process_name == process.name():
-                    return None
+                    return
 
+                self.process_pid = process.pid
                 self.process_name = process.name()
                 self.process_exe = process.exe()
                 self.window_title = win32gui.GetWindowText(foreground_window)
-                #print(f"Process name: {self.process_name} ||| Process EXE: {self.process_exe} ||| Window title: {self.window_title}")
+                #print(f"Process name: {self.process_name} ||| Process EXE: {self.process_exe} ||| Process PID: {self.process_pid}")
             except psutil.Error:
                 print("Unknown Process")
         else:

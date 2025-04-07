@@ -136,8 +136,8 @@ class IconsModel(QStandardItemModel):
             print("Could not delete item: ", query.lastError().text())
             return
 
-    def get_item(self, default_name: str) -> tuple[str, str]:
-        sql="""SELECT ImageName, IconName FROM Icons WHERE DefaultName = :default_name"""
+    def get_item(self, default_name: str) -> tuple[str, str, str]:
+        sql="""SELECT ImageName, IconName, Content FROM Icons WHERE DefaultName = :default_name"""
 
         query = QSqlQuery()
         query.prepare(sql)
@@ -150,7 +150,7 @@ class IconsModel(QStandardItemModel):
         if not query.next():
             print(f"Item {default_name} could not be retrieved.")
 
-        return query.value(0), query.value(1)
+        return query.value(0), query.value(1), query.value(2)
 
     def exists(self, default_name: str) -> bool:
         result: bool = False

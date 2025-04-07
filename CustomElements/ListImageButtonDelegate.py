@@ -21,7 +21,7 @@ class ListImageButtonDelegate(QStyledItemDelegate):
             painter.restore()
             return
 
-        image_path, text, _ = data
+        image_path, text, _, _ = data
         if image_path:
             image_path = Paths.ICON_FOLDER.value + image_path
 

@@ -1,3 +1,4 @@
+import sys
 from enum import Enum
 
 from PyQt6.QtCore import QTimer, Qt, QModelIndex
@@ -10,18 +11,24 @@ from UniversalShortcuts.CustomElements.CustomSqlModel import CustomSqlModel
 from UniversalShortcuts.CustomElements.FocusedAppDetection import AppDetector
 from UniversalShortcuts.CustomElements.ListImageButtonDelegate import ListImageButtonDelegate
 from UniversalShortcuts.CustomElements.ProjectGlobals import IconType, Paths
+from UniversalShortcuts.CustomElements.ShortcutSender import ShortcutSender
 from UniversalShortcuts.Models.IconsModel import IconsModel
 from UniversalShortcuts.UI.MainWindow import Ui_MainWindow
 
 class PageIndexes(Enum):
     MAIN = 0
     CONFIGS = 1
+    TEST = 2
 
 class MainWindow(QMainWindow, Ui_MainWindow):
     def __init__(self):
         super().__init__()
+        self.detectTimer: QTimer = QTimer()
         self.setupUi(self)
         self.appDetector = AppDetector()
+
+        self.currAppName = None
+
         self.currDefaultName = None
         self.currIconType: IconType = IconType.APP
         self.parentDefaultName = None
@@ -30,6 +37,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.iconsModel.init_database()
         self.iconsModel.create_icons_table()
 
+        """
+        Set up custom actions for context menus 
+        """
         self.addNewAction = QAction("Add New")
         self.addNewAction.triggered.connect(self.on_add_new_clicked)
         self.configShortcutsAction = QAction("Configure Shortcuts")
@@ -39,25 +49,39 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.deleteAction = QAction("Delete")
         self.deleteAction.triggered.connect(self.on_delete_clicked)
 
+        """
+        Set up model for list views
+        """
         self.model = CustomSqlModel(self)
         self.model.setTable("Icons")
-        self.model.setFilter("Type='%s'" % IconType.APP.value)
         self.model.setEditStrategy(QSqlTableModel.EditStrategy.OnManualSubmit)
         self.model.select()
 
+        """
+        Set up list view for configuring apps and shortcuts
+        """
         self.iconsListView.setModel(self.model)
-        self.iconsListView.setMouseTracking(True)
-        self.iconsListView.setSpacing(0)
-        self.iconsListView.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
-        self.iconsListView.setItemDelegate(ListImageButtonDelegate(list=self.iconsListView))
-        self.iconsListView.setCurrentIndex(QModelIndex())
         self.iconsListView.focusCleared.connect(self.on_focus_cleared)
         self.iconsListView.iconPressed.connect(self.on_icon_pressed)
         self.iconsListView.emptyPressed.connect(self.on_empty_pressed)
 
-        self.modifyBtn.clicked.connect(lambda: self.pagesWidget.setCurrentIndex(PageIndexes.CONFIGS.value))
-        self.backToMainMenuBtn.clicked.connect(self.on_back_btn_clicked)
+        """
+        Set up list view for testing shortcuts
+        """
+        self.shortcutsListView.setModel(self.model)
+        self.shortcutsListView.iconPressed.connect(self.on_shortcut_icon_pressed)
 
+        """
+        Set up navigation buttons
+        """
+        self.modifyBtn.clicked.connect(self.on_modify_btn_clicked)
+        self.backToMainMenuBtn.clicked.connect(self.on_back_btn_clicked)
+        self.connectBtn.clicked.connect(self.on_connect_btn_clicked)
+        self.shortcutsBackbtn.clicked.connect(self.on_shortcuts_back_btn_clicked)
+
+        """
+        Set up buttons from configuration page
+        """
         self.shortcutConfigBtn.clicked.connect(self.on_config_shortcuts_clicked)
         self.editIconBtn.clicked.connect(self.on_edit_clicked)
         self.deleteIconBtn.clicked.connect(self.on_delete_clicked)
@@ -67,6 +91,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def on_focus_cleared(self):
         self.iconBtnsWidget.setCurrentIndex(0)
 
+    def on_shortcut_icon_pressed(self, default_name: str, mouse_button: str):
+        idx = self.shortcutsListView.indexAt(self.shortcutsListView.mapFromGlobal(QCursor.pos()))
+        content = None
+
+        if idx.isValid():
+            _, _, _, content = idx.data(Qt.ItemDataRole.UserRole)
+            ShortcutSender().send_shortcut(content, self.appDetector.process_pid, self.appDetector.process_name)
+
+
     def on_icon_pressed(self, default_name: str, mouse_button: str):
         self.iconBtnsWidget.setCurrentIndex(1)
         self.currDefaultName = default_name
@@ -74,7 +107,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         img_name = None
         idx = self.iconsListView.indexAt(self.iconsListView.mapFromGlobal(QCursor.pos()))
         if idx.isValid():
-            img_name, _, _ = idx.data(Qt.ItemDataRole.UserRole)
+            img_name, _, _, _ = idx.data(Qt.ItemDataRole.UserRole)
             img_name = Paths.ICON_FOLDER.value + img_name
             self.shortcutConfigBtn.setIcon(QIcon(img_name))
         else:
@@ -88,7 +121,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             cmenu.addAction(self.editAction)
             cmenu.addAction(self.deleteAction)
 
-            if img_name:
+            if img_name and self.currIconType == IconType.APP:
                 self.configShortcutsAction.setIcon(QIcon(img_name))
             else:
                 self.configShortcutsAction.setIcon(QIcon())
@@ -102,8 +135,36 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             cmenu.addAction(self.addNewAction)
             cmenu.exec(QCursor.pos())
 
+    def on_shortcuts_back_btn_clicked(self):
+        self.detectTimer.stop()
+        self.currAppName = None
+        self.pagesWidget.setCurrentIndex(PageIndexes.MAIN.value)
+
+    def on_connect_btn_clicked(self):
+        self.model.setFilter("1 = 0")
+        self.model.select()
+        self.pagesWidget.setCurrentIndex(PageIndexes.TEST.value)
+        self.detectTimer.timeout.connect(self.on_detect_timer_timeout)
+        self.detectTimer.start(500)
+
+    def on_detect_timer_timeout(self):
+        self.appDetector.get_active_window_name()
+        if self.iconsModel.exists(default_name=self.appDetector.process_name):
+            if self.currAppName != self.appDetector.process_name:
+                self.currAppName = self.appDetector.process_name
+                self.model.setFilter("ParentId='%s'" % self.currAppName)
+                self.model.select()
+                print(self.model.filter())
+        else:
+            self.currAppName = None
+
+    def on_modify_btn_clicked(self):
+        self.model.setFilter("Type='%s'" % IconType.APP.value)
+        self.model.select()
+        self.pagesWidget.setCurrentIndex(PageIndexes.CONFIGS.value)
+
     def on_edit_clicked(self):
-        editDialog = AddEditDialog(self, type=self.currIconType, action=AddEditDialog.Actions.EDIT, default_name=self.currDefaultName)
+        editDialog = AddEditDialog(self, type=self.currIconType, action=AddEditDialog.Actions.EDIT, default_name=self.currDefaultName, parent_default_name=self.parentDefaultName)
         if editDialog.exec():
             self.model.select()
 
@@ -159,7 +220,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.iconsListView.clearFocus()
         self.iconsListView.clearSelection()
 
-app = QApplication([])
+app = QApplication(sys.argv)
 
 window = MainWindow()
 window.show()

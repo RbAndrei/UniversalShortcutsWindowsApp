@@ -8,8 +8,6 @@
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 
-from UniversalShortcuts.CustomElements.CustomListView import CustomListView
-
 
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
@@ -148,6 +146,44 @@ class Ui_MainWindow(object):
         self.horizontalLayout.addWidget(self.iconBtnsWidget)
         self.verticalLayout_3.addLayout(self.horizontalLayout)
         self.pagesWidget.addWidget(self.configsPage)
+        self.shortcutsTestPage = QtWidgets.QWidget()
+        self.shortcutsTestPage.setObjectName("shortcutsTestPage")
+        self.verticalLayout_4 = QtWidgets.QVBoxLayout(self.shortcutsTestPage)
+        self.verticalLayout_4.setObjectName("verticalLayout_4")
+        self.shortcutsListView = CustomListView(parent=self.shortcutsTestPage)
+        self.shortcutsListView.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.shortcutsListView.setDragEnabled(False)
+        self.shortcutsListView.setDragDropOverwriteMode(False)
+        self.shortcutsListView.setDragDropMode(QtWidgets.QAbstractItemView.DragDropMode.DragDrop)
+        self.shortcutsListView.setDefaultDropAction(QtCore.Qt.DropAction.IgnoreAction)
+        self.shortcutsListView.setFlow(QtWidgets.QListView.Flow.TopToBottom)
+        self.shortcutsListView.setResizeMode(QtWidgets.QListView.ResizeMode.Adjust)
+        self.shortcutsListView.setViewMode(QtWidgets.QListView.ViewMode.IconMode)
+        self.shortcutsListView.setWordWrap(True)
+        self.shortcutsListView.setObjectName("shortcutsListView")
+        self.verticalLayout_4.addWidget(self.shortcutsListView)
+        self.horizontalLayout_4 = QtWidgets.QHBoxLayout()
+        self.horizontalLayout_4.setObjectName("horizontalLayout_4")
+        self.shortcutsBackbtn = QtWidgets.QPushButton(parent=self.shortcutsTestPage)
+        sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.shortcutsBackbtn.sizePolicy().hasHeightForWidth())
+        self.shortcutsBackbtn.setSizePolicy(sizePolicy)
+        self.shortcutsBackbtn.setObjectName("shortcutsBackbtn")
+        self.horizontalLayout_4.addWidget(self.shortcutsBackbtn)
+        spacerItem1 = QtWidgets.QSpacerItem(200, 20, QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Minimum)
+        self.horizontalLayout_4.addItem(spacerItem1)
+        self.shortcutsAddNewbtn = QtWidgets.QPushButton(parent=self.shortcutsTestPage)
+        sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.shortcutsAddNewbtn.sizePolicy().hasHeightForWidth())
+        self.shortcutsAddNewbtn.setSizePolicy(sizePolicy)
+        self.shortcutsAddNewbtn.setObjectName("shortcutsAddNewbtn")
+        self.horizontalLayout_4.addWidget(self.shortcutsAddNewbtn)
+        self.verticalLayout_4.addLayout(self.horizontalLayout_4)
+        self.pagesWidget.addWidget(self.shortcutsTestPage)
         self.verticalLayout.addWidget(self.pagesWidget)
         MainWindow.setCentralWidget(self.centralwidget)
 
@@ -169,3 +205,6 @@ class Ui_MainWindow(object):
         self.shortcutConfigBtn.setText(_translate("MainWindow", "Configure Shortcuts"))
         self.editIconBtn.setText(_translate("MainWindow", "Edit"))
         self.deleteIconBtn.setText(_translate("MainWindow", "Delete"))
+        self.shortcutsBackbtn.setText(_translate("MainWindow", "Back"))
+        self.shortcutsAddNewbtn.setText(_translate("MainWindow", "Add New"))
+from UniversalShortcuts.CustomElements.CustomListView import CustomListView

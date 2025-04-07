@@ -51,13 +51,15 @@ class AddEditDialog(QDialog):
                 self.detectionTimer.start(500)
         elif action == self.Actions.EDIT:
             if self.defaultName:
-                img_name, icon_name = IconsModel().get_item(self.defaultName)
+                img_name, icon_name, content = IconsModel().get_item(self.defaultName)
                 self.namePreviewLabel.setText(icon_name)
                 self.formNameEdit.setText(icon_name)
                 if img_name:
                     icon_pmap = QPixmap()
                     icon_pmap.load(Paths.ICON_FOLDER.value + img_name)
                     self.imagePreviewLabel.setPixmap(icon_pmap.scaled(80, 80, Qt.AspectRatioMode.KeepAspectRatio))
+                if content:
+                    self.formContentEdit.setText(content)
             else: self.reject()
 
     def setupUi(self, type: IconType = None, action: Actions = Actions.ADD):
@@ -176,6 +178,10 @@ class AddEditDialog(QDialog):
 
             is_ok = True
 
+            if self.type == IconType.SHORTCUT:
+                self.defaultName = str.join("-", (self.parentDefaultName, icon_name.replace(" ", "-").lower()))
+                imgFileName = None
+
             if IconsModel().exists(self.defaultName):
                 msgBox = QMessageBox()
                 msgBox.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -188,11 +194,7 @@ class AddEditDialog(QDialog):
                     is_ok = False
 
             if is_ok:
-                if self.type == IconType.SHORTCUT:
-                    self.defaultName = str.join("-", (self.parentDefaultName, icon_name.replace(" ", "-").lower()))
-                    imgFileName = None
-
-                IconsModel().add_item(img_file_name=imgFileName, default_name=self.defaultName, type=self.type, icon_name=icon_name, parent_id=self.parentDefaultName)
+                IconsModel().add_item(img_file_name=imgFileName, default_name=self.defaultName, type=self.type, icon_name=icon_name, content=content, parent_id=self.parentDefaultName)
 
                 if self.type == IconType.APP:
                     icon_img.save(Paths.ICON_FOLDER.value + imgFileName)
