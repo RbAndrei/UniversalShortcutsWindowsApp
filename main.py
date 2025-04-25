@@ -3,6 +3,8 @@ from enum import Enum
 
 from PyQt6.QtCore import QTimer, Qt, QModelIndex
 from PyQt6.QtGui import QMouseEvent, QCursor, QAction, QIcon
+from PyQt6.QtNetwork import QTcpServer, QHostAddress, QTcpSocket, QHostInfo
+from PyQt6.QtSerialPort import QSerialPort, QSerialPortInfo
 from PyQt6.QtSql import QSqlTableModel, QSqlQuery
 from PyQt6.QtWidgets import QMainWindow, QApplication, QAbstractItemView, QDialog, QMessageBox, QErrorMessage, QMenu
 
@@ -12,6 +14,8 @@ from UniversalShortcuts.CustomElements.FocusedAppDetection import AppDetector
 from UniversalShortcuts.CustomElements.ListImageButtonDelegate import ListImageButtonDelegate
 from UniversalShortcuts.CustomElements.ProjectGlobals import IconType, Paths
 from UniversalShortcuts.CustomElements.ShortcutSender import ShortcutSender
+from UniversalShortcuts.CustomElements.MyTCPServer import MyTCPServer
+from UniversalShortcuts.CustomElements.UDPBroadcaster import UDPBroadcaster
 from UniversalShortcuts.Models.IconsModel import IconsModel
 from UniversalShortcuts.UI.MainWindow import Ui_MainWindow
 
@@ -36,6 +40,14 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.iconsModel = IconsModel()
         self.iconsModel.init_database()
         self.iconsModel.create_icons_table()
+
+        """
+        WiFi communication variables
+        """
+        self.broadcaster = UDPBroadcaster(self)
+        self.serverHandler = MyTCPServer(self)
+        self.serverHandler.clientConnected.connect(self.on_client_connected)
+        self.serverHandler.serverClosed.connect(self.broadcaster.stop_server_broadcast)
 
         """
         Set up custom actions for context menus 
@@ -88,12 +100,12 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         self.addBtn.clicked.connect(self.on_add_new_clicked)
 
+
     def on_focus_cleared(self):
         self.iconBtnsWidget.setCurrentIndex(0)
 
     def on_shortcut_icon_pressed(self, default_name: str, mouse_button: str):
         idx = self.shortcutsListView.indexAt(self.shortcutsListView.mapFromGlobal(QCursor.pos()))
-        content = None
 
         if idx.isValid():
             _, _, _, content = idx.data(Qt.ItemDataRole.UserRole)
@@ -141,11 +153,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.pagesWidget.setCurrentIndex(PageIndexes.MAIN.value)
 
     def on_connect_btn_clicked(self):
-        self.model.setFilter("1 = 0")
-        self.model.select()
-        self.pagesWidget.setCurrentIndex(PageIndexes.TEST.value)
-        self.detectTimer.timeout.connect(self.on_detect_timer_timeout)
-        self.detectTimer.start(500)
+        self.broadcaster.start_server_broadcast()
+        self.serverHandler.start()
+
+    def on_client_connected(self):
+        self.broadcaster.stop_server_broadcast()
+
+        # self.model.setFilter("1 = 0")
+        # self.model.select()
+        # self.pagesWidget.setCurrentIndex(PageIndexes.TEST.value)
+        # self.detectTimer.timeout.connect(self.on_detect_timer_timeout)
+        # self.detectTimer.start(500)
 
     def on_detect_timer_timeout(self):
         self.appDetector.get_active_window_name()
