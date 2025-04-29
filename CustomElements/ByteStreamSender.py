@@ -1,3 +1,5 @@
+from time import sleep
+
 from PyQt6.QtCore import QObject, pyqtSignal, QFile, QByteArray, QIODevice, pyqtSlot
 from PyQt6.QtNetwork import QTcpSocket
 

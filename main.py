@@ -23,6 +23,7 @@ class PageIndexes(Enum):
     MAIN = 0
     CONFIGS = 1
     TEST = 2
+    CONNECTED = 3
 
 class MainWindow(QMainWindow, Ui_MainWindow):
     def __init__(self):
@@ -49,7 +50,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         WiFi communication variables
         """
         self.broadcaster = UDPBroadcaster(self)
-        self.serverHandler = MyTCPServer(self)
+        self.serverHandler = MyTCPServer(self, self.appDetector)
         self.serverHandler.clientConnected.connect(self.on_client_connected)
         self.serverHandler.serverClosed.connect(self.broadcaster.stop_server_broadcast)
 
@@ -94,6 +95,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.backToMainMenuBtn.clicked.connect(self.on_back_btn_clicked)
         self.connectBtn.clicked.connect(self.on_connect_btn_clicked)
         self.shortcutsBackbtn.clicked.connect(self.on_shortcuts_back_btn_clicked)
+        self.connectedBackBtn.clicked.connect(self.on_connected_back_btn_clicked)
 
         """
         Set up buttons from configuration page
@@ -156,9 +158,26 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.currAppName = None
         self.pagesWidget.setCurrentIndex(PageIndexes.MAIN.value)
 
+    def on_connected_back_btn_clicked(self):
+        self.detectTimer.stop()
+        self.pagesWidget.setCurrentIndex(PageIndexes.MAIN.value)
+        self.detectTimer.disconnect()
+
     def on_connect_btn_clicked(self):
         self.broadcaster.start_server_broadcast()
+        self.serverHandler.databaseSyncDone.connect(self.on_database_sync_done)
         self.serverHandler.start()
+
+    def on_database_sync_done(self):
+        self.pagesWidget.setCurrentIndex(PageIndexes.CONNECTED.value)
+        self.detectTimer.timeout.connect(self.on_connected_timer_timeout)
+        self.detectTimer.start(500)
+
+    def on_connected_timer_timeout(self):
+        old_pid = self.appDetector.process_pid
+        self.appDetector.get_active_window_name()
+        if old_pid != self.appDetector.process_pid:
+            self.serverHandler.send_message(self.appDetector.process_name)
 
     def on_client_connected(self):
         self.broadcaster.stop_server_broadcast()

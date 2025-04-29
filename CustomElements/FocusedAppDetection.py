@@ -3,7 +3,7 @@ import os
 import psutil
 import win32gui
 import win32process
-from PyQt6.QtCore import QFileInfo, Qt
+from PyQt6.QtCore import QFileInfo, Qt, pyqtSignal
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import QWidget, QFileIconProvider, QLabel, QVBoxLayout, QDialogButtonBox, QStyleOption, \
     QStylePainter, QStyle

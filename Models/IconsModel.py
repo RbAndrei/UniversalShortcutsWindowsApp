@@ -226,8 +226,6 @@ class IconsModel(QStandardItemModel):
         )
         """
 
-        print(sql)
-
         if not query.exec(sql):
             print("Error creating Icons table:", query.lastError().text())
 
