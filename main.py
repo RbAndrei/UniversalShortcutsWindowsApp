@@ -37,9 +37,13 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.currIconType: IconType = IconType.APP
         self.parentDefaultName = None
 
+        """
+        Database setup
+        """
         self.iconsModel = IconsModel()
         self.iconsModel.init_database()
         self.iconsModel.create_icons_table()
+        self.iconsModel.create_version_table()
 
         """
         WiFi communication variables

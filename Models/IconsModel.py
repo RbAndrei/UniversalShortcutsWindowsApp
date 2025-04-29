@@ -84,7 +84,9 @@ class IconsModel(QStandardItemModel):
 
         if not query.exec():
             print("Error inserting/replacing element:", query.lastError().text())
+            return
 
+        self.bump_version()
         self.db.commit()
 
     def delete_item(self, default_name: str):
@@ -136,6 +138,8 @@ class IconsModel(QStandardItemModel):
             print("Could not delete item: ", query.lastError().text())
             return
 
+        self.bump_version()
+
     def get_item(self, default_name: str) -> tuple[str, str, str]:
         sql="""SELECT ImageName, IconName, Content FROM Icons WHERE DefaultName = :default_name"""
 
@@ -172,24 +176,60 @@ class IconsModel(QStandardItemModel):
 
         return result
 
+    def bump_version(self):
+        query = QSqlQuery()
+
+        sql = """
+        UPDATE Version SET Version = Version + 1
+        """
+
+        if not query.exec(sql):
+            print("Error bumping version number:", query.lastError().text())
+
+    def get_version(self):
+        query = QSqlQuery()
+
+        sql = """
+        SELECT Version FROM Version WHERE ID = 1
+        """
+
+        if not query.exec(sql):
+            print("Error getting version number:", query.lastError().text())
+
+        if query.next():
+            return query.value(0)
+
+        return None
+
+
     def create_icons_table(self):
         query = QSqlQuery()
 
         sql = """
+        PRAGMA foreign_keys = ON 
+        """
+
+        if not query.exec(sql):
+            print("Error enabling foreign key constraint:", query.lastError().text())
+
+        sql = """
         CREATE TABLE IF NOT EXISTS Icons (
-            IconID INTEGER PRIMARY KEY,
-            ImageName VARCHAR(50),
-            IconName VARCHAR(50) NOT NULL,
-            DefaultName VARCHAR(50) NOT NULL,
-            Type VARCHAR(50),
-            Content VARCHAR(50),
+            IconID INTEGER NOT NULL PRIMARY KEY,
+            ImageName TEXT,
+            IconName TEXT NOT NULL,
+            DefaultName TEXT NOT NULL,
+            Type TEXT NOT NULL,
+            Content TEXT,
             ListIndex INTEGER,
-            ParentID VARCHAR(50),
+            ParentID TEXT,
             FOREIGN KEY (ParentID) REFERENCES Icons(DefaultName) ON DELETE CASCADE
         )
         """
+
+        print(sql)
+
         if not query.exec(sql):
-            print("Error creating table:", query.lastError().text())
+            print("Error creating Icons table:", query.lastError().text())
 
         sql = """
         CREATE UNIQUE INDEX IF NOT EXISTS default_name ON Icons (DefaultName)
@@ -197,3 +237,24 @@ class IconsModel(QStandardItemModel):
 
         if not query.exec(sql):
             print("Error creating unique index:", query.lastError().text())
+
+    def create_version_table(self):
+        query = QSqlQuery()
+
+        sql = """
+        CREATE TABLE IF NOT EXISTS Version (
+            ID INTEGER NOT NULL PRIMARY KEY,
+            Version INTEGER NOT NULL
+        )
+        """
+
+        if not query.exec(sql):
+            print("Error creating Version table:", query.lastError().text())
+            return
+
+        sql = """
+        INSERT OR IGNORE INTO Version (ID, Version) VALUES (1, 1)
+        """
+
+        if not query.exec(sql):
+            print("Error inserting element into Version table:", query.lastError().text())

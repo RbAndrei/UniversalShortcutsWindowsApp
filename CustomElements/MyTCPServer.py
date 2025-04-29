@@ -1,9 +1,13 @@
-from socket import socket
+import os.path
 
-from PyQt6.QtCore import pyqtSignal, Qt, QSize
+from PyQt6.QtCore import pyqtSignal, QSize
 from PyQt6.QtGui import QPixmap, QMovie
 from PyQt6.QtNetwork import QTcpServer, QTcpSocket, QHostAddress
-from PyQt6.QtWidgets import QMessageBox, QLabel, QSizePolicy
+from PyQt6.QtWidgets import QMessageBox, QLabel
+
+from UniversalShortcuts.CustomElements.ByteStreamSender import ByteStreamSender
+from UniversalShortcuts.CustomElements.ProjectGlobals import MessageTypes
+from UniversalShortcuts.Models.IconsModel import IconsModel
 
 
 class MyTCPServer(QTcpServer):
@@ -14,6 +18,7 @@ class MyTCPServer(QTcpServer):
         super().__init__(parent)
         self.clientSocket = QTcpSocket(parent)
         self.isAuthenticated: bool = False
+        self.isSynced: bool = False
 
         self.newConnection.connect(self.on_new_connection)
 
@@ -45,21 +50,40 @@ class MyTCPServer(QTcpServer):
             data = self.clientSocket.readAll().data().decode()
             print(f"Received {data}")
             if not self.isAuthenticated:
-                if data.split(":")[0] == "handshake-auth":
+                if data.split(":")[0] == MessageTypes.HANDSHAKE_AUTH.value:
                     self.tokenMsgBox.setText(f"Please check if the following number matches\nthe number on your mobile phone.\n{data.split(":")[1]}")
                     self.tokenMsgBox.exec()
+            elif not self.isSynced:
+                if data.split(":")[0] == MessageTypes.DATABASE_SYNC.value:
+                    if IconsModel().get_version() == int(data.split(":")[1]):
+                        self.clientSocket.write(f"{MessageTypes.DATABASE_UP_TO_DATE.value}\n".encode())
+                    else:
+                        self.clientSocket.write(f"{MessageTypes.DATABASE_SYNC_START.value}\n".encode())
+                        self.sync_database()
             else:
-                print("This is only reached if the client is authenticated")
-        return
+                print("This is only reached if the client is authenticated and databases are synced up.")
+
+    def sync_database(self):
+        files_to_send: list[tuple] = [
+            ("Data/mydatabase.db", os.path.getsize("Data/mydatabase.db"))
+        ]
+        for file in os.listdir("Icons/"):
+            filepath: str = f"Icons/{file}"
+            files_to_send.append((filepath, os.path.getsize(filepath)))
+
+        print(f"Files to send: {files_to_send}")
+        self.clientSocket.flush()
+        dataSender: ByteStreamSender = ByteStreamSender(files_to_send, self.clientSocket)
+        dataSender.start()
 
     def on_pair_accepted(self):
-        self.clientSocket.write(b"handshake-ack\n")
+        self.clientSocket.write(f"{MessageTypes.HANDSHAKE_ACK.value}\n".encode())
         self.clientSocket.flush()
         self.isAuthenticated = True
         print("Pair accepted, sending acknowledgment.")
 
     def on_pair_declined(self):
-        self.clientSocket.write(b"handshake-nak\n")
+        self.clientSocket.write(f"{MessageTypes.HANDSHAKE_NAK.value}\n".encode())
         self.clientSocket.flush()
         self.clientSocket.close()
         self.close()
