@@ -2,7 +2,7 @@ import sys
 from enum import Enum
 
 from PyQt6.QtCore import QTimer, Qt, QModelIndex
-from PyQt6.QtGui import QMouseEvent, QCursor, QAction, QIcon
+from PyQt6.QtGui import QMouseEvent, QCursor, QAction, QIcon, QStandardItemModel
 from PyQt6.QtNetwork import QTcpServer, QHostAddress, QTcpSocket, QHostInfo
 from PyQt6.QtSerialPort import QSerialPort, QSerialPortInfo
 from PyQt6.QtSql import QSqlTableModel, QSqlQuery
@@ -37,6 +37,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.currDefaultName = None
         self.currIconType: IconType = IconType.APP
         self.parentDefaultName = None
+
+        self.settingsBtn.setVisible(False)
 
         """
         Database setup

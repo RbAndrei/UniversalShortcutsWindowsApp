@@ -2,9 +2,9 @@ import os.path
 import sys
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QStandardItemModel, QStandardItem, QAction
-from PyQt6.QtSql import QSqlQuery, QSqlDatabase, QSql
-from PyQt6.QtWidgets import QMessageBox, QErrorMessage
+from PyQt6.QtGui import QStandardItemModel
+from PyQt6.QtSql import QSqlQuery, QSqlDatabase
+from PyQt6.QtWidgets import QMessageBox
 
 from UniversalShortcuts.CustomElements.ProjectGlobals import IconType, Paths
 

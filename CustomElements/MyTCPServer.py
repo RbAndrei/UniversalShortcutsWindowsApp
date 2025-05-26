@@ -35,6 +35,7 @@ class MyTCPServer(QTcpServer):
 
     def start(self, host=QHostAddress.SpecialAddress.AnyIPv4, port=15200):
         self.isAuthenticated = False
+        self.isSynced = False
         self.close()
         if not self.listen(host, port):
             print(f"Server listening failed on {self.serverAddress().toString()}:{self.serverPort()}")

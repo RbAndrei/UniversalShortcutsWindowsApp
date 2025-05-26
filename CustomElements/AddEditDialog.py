@@ -30,6 +30,8 @@ class AddEditDialog(QDialog):
         self.namePreviewLabel: QLabel = QLabel()
         self.imagePreviewLabel: QLabel = QLabel()
 
+        self.formNameEdit = QLineEdit()
+
         if action == self.Actions.ADD:
             if type == IconType.APP:
                 self.setWindowTitle("Add new App")
@@ -118,7 +120,6 @@ class AddEditDialog(QDialog):
         formLayout = QFormLayout()
 
         # Edit line for app/shortcut name
-        self.formNameEdit = QLineEdit()
         self.formNameEdit.setText(labelName)
         self.formNameEdit.setMaxLength(50)
         self.formNameEdit.textChanged.connect(lambda t: self.namePreviewLabel.setText(t))

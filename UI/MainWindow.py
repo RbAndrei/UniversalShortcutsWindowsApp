@@ -232,4 +232,4 @@ class Ui_MainWindow(object):
         self.shortcutsBackbtn.setText(_translate("MainWindow", "Back"))
         self.shortcutsAddNewbtn.setText(_translate("MainWindow", "Add New"))
         self.connectedTextLabel.setText(_translate("MainWindow", "This app can now be minimized while you\'re using the phone client."))
-        self.connectedBackBtn.setText(_translate("MainWindow", "Back"))
+        self.connectedBackBtn.setText(_translate("MainWindow", "Disconnect"))
