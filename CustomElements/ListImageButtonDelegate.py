@@ -1,10 +1,8 @@
-import typing
+from PyQt6.QtCore import Qt, QSize
+from PyQt6.QtGui import QPixmap, QColor
+from PyQt6.QtWidgets import QStyledItemDelegate, QStyle, QListView
 
-from PyQt6.QtCore import Qt, QSize, QRect, QEvent
-from PyQt6.QtGui import QPixmap, QColor, QMouseEvent
-from PyQt6.QtWidgets import QStyledItemDelegate, QStyle, QMainWindow, QListView
-
-from UniversalShortcuts.CustomElements.ProjectGlobals import Paths
+from UniversalShortcuts.CustomElements.ProjectGlobals import Paths, IconType
 
 
 class ListImageButtonDelegate(QStyledItemDelegate):
@@ -21,9 +19,12 @@ class ListImageButtonDelegate(QStyledItemDelegate):
             painter.restore()
             return
 
-        image_path, text, _, _ = data
+        image_path, text, _, _, icon_type = data
         if image_path:
-            image_path = Paths.ICON_FOLDER.value + image_path
+            if icon_type == IconType.APP.value:
+                image_path = Paths.ICON_FOLDER.value + image_path
+            elif icon_type == IconType.SHORTCUT.value:
+                image_path = Paths.SHORTCUT_ICON_FOLDER.value + image_path
 
         row_count: int = int(self.list.viewport().height() / option.rect.height())
 
@@ -43,10 +44,10 @@ class ListImageButtonDelegate(QStyledItemDelegate):
             painter.fillRect(option.rect, QColor("#242323"))
 
         if image_path:
-            pixmap = QPixmap(image_path).scaled(64,
-                                                64,
-                                                Qt.AspectRatioMode.KeepAspectRatio,
-                                                Qt.TransformationMode.SmoothTransformation)
+            if icon_type == IconType.APP.value:
+                pixmap = QPixmap(image_path).scaled(64, 64, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            elif icon_type == IconType.SHORTCUT.value:
+                pixmap = QPixmap(image_path).scaled(64, 64, Qt.AspectRatioMode.KeepAspectRatio)
 
             img_x = option.rect.x() + (option.rect.width() - pixmap.width()) // 2
             img_y = option.rect.y() + 10

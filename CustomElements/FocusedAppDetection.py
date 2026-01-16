@@ -90,7 +90,6 @@ class AppDetector:
         self.icon_pmap = None
         self.process_exe = None
         self.process_name = None
-        self.window_title = None
 
         self.curr_process_name = psutil.Process().name()
 
@@ -107,8 +106,6 @@ class AppDetector:
                 self.process_pid = process.pid
                 self.process_name = process.name()
                 self.process_exe = process.exe()
-                self.window_title = win32gui.GetWindowText(foreground_window)
-                #print(f"Process name: {self.process_name} ||| Process EXE: {self.process_exe} ||| Process PID: {self.process_pid}")
             except psutil.Error:
                 print("Unknown Process")
         else:
@@ -130,4 +127,3 @@ class AppDetector:
         self.icon_pmap = None
         self.process_exe = None
         self.process_name = None
-        self.window_title = None
