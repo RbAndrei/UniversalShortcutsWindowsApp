@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import QMessageBox, QLabel, QProgressBar, QApplication
 
 from UniversalShortcuts.CustomElements.ByteStreamSender import ByteStreamSender
 from UniversalShortcuts.CustomElements.FocusedAppDetection import AppDetector
-from UniversalShortcuts.CustomElements.ProjectGlobals import MessageTypes
+from UniversalShortcuts.CustomElements.ProjectGlobals import MessageTypes, IconType
 from UniversalShortcuts.CustomElements.ShortcutSender import ShortcutSender
 from UniversalShortcuts.Models.IconsModel import IconsModel
 
@@ -78,11 +78,14 @@ class MyTCPServer(QTcpServer):
         files_to_send: list[tuple] = [
             ("Data/mydatabase.db", os.path.getsize("Data/mydatabase.db"))
         ]
-        # for file in os.listdir("Icons/"):
-        #     filepath: str = f"Icons/{file}"
-        #     files_to_send.append((filepath, os.path.getsize(filepath)))
 
-        print(f"Files to send: {files_to_send}")
+        imgNamesList: list[str] = IconsModel().get_icon_images(IconType.SHORTCUT.value)
+        for imgName in imgNamesList:
+            filepath: str = f"ShortcutIcons/{imgName}"
+            if os.path.exists(filepath):
+                print(f"{filepath} exists!")
+                files_to_send.append((filepath, os.path.getsize(filepath)))
+
         self.clientSocket.flush()
         dataSender: ByteStreamSender = ByteStreamSender(files_to_send, self.clientSocket, self.parent())
         dataSender.progressed.connect(lambda p: self.progressBar.setValue(p))
