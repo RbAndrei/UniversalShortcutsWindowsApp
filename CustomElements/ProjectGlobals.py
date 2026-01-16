@@ -7,6 +7,7 @@ class IconType(Enum):
 
 class Paths(Enum):
     ICON_FOLDER = "Icons/"
+    SHORTCUT_ICON_FOLDER = "ShortcutIcons/"
 
 class MessageTypes(Enum):
     SEPARATOR: str = ":"

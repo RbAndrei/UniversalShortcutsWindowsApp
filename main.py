@@ -1,17 +1,14 @@
 import sys
 from enum import Enum
 
-from PyQt6.QtCore import QTimer, Qt, QModelIndex
-from PyQt6.QtGui import QMouseEvent, QCursor, QAction, QIcon, QStandardItemModel
-from PyQt6.QtNetwork import QTcpServer, QHostAddress, QTcpSocket, QHostInfo
-from PyQt6.QtSerialPort import QSerialPort, QSerialPortInfo
-from PyQt6.QtSql import QSqlTableModel, QSqlQuery
-from PyQt6.QtWidgets import QMainWindow, QApplication, QAbstractItemView, QDialog, QMessageBox, QErrorMessage, QMenu
+from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtGui import QCursor, QAction, QIcon
+from PyQt6.QtSql import QSqlTableModel
+from PyQt6.QtWidgets import QMainWindow, QApplication, QMessageBox, QErrorMessage, QMenu
 
 from UniversalShortcuts.CustomElements.AddEditDialog import AddEditDialog
 from UniversalShortcuts.CustomElements.CustomSqlModel import CustomSqlModel
 from UniversalShortcuts.CustomElements.FocusedAppDetection import AppDetector
-from UniversalShortcuts.CustomElements.ListImageButtonDelegate import ListImageButtonDelegate
 from UniversalShortcuts.CustomElements.ProjectGlobals import IconType, Paths
 from UniversalShortcuts.CustomElements.ShortcutSender import ShortcutSender
 from UniversalShortcuts.CustomElements.MyTCPServer import MyTCPServer
@@ -116,7 +113,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         idx = self.shortcutsListView.indexAt(self.shortcutsListView.mapFromGlobal(QCursor.pos()))
 
         if idx.isValid():
-            _, _, _, content = idx.data(Qt.ItemDataRole.UserRole)
+            _, _, _, content, _ = idx.data(Qt.ItemDataRole.UserRole)
             ShortcutSender().send_shortcut(content, self.appDetector.process_pid, self.appDetector.process_name)
 
 
@@ -127,11 +124,18 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         img_name = None
         idx = self.iconsListView.indexAt(self.iconsListView.mapFromGlobal(QCursor.pos()))
         if idx.isValid():
-            img_name, _, _, _ = idx.data(Qt.ItemDataRole.UserRole)
-            img_name = Paths.ICON_FOLDER.value + img_name
-            self.shortcutConfigBtn.setIcon(QIcon(img_name))
+            img_name, _, _, _, icon_type = idx.data(Qt.ItemDataRole.UserRole)
+            if icon_type == IconType.APP.value:
+                img_name = Paths.ICON_FOLDER.value + img_name
+                self.shortcutConfigBtn.setIcon(QIcon(img_name))
+                self.editIconBtn.setIcon(QIcon())
+            elif icon_type == IconType.SHORTCUT.value:
+                img_name = Paths.SHORTCUT_ICON_FOLDER.value + img_name
+                self.shortcutConfigBtn.setIcon(QIcon())
+                self.editIconBtn.setIcon(QIcon(img_name))
         else:
             self.shortcutConfigBtn.setIcon(QIcon())
+            self.editIconBtn.setIcon(QIcon())
 
         if mouse_button == Qt.MouseButton.RightButton.name:
             cmenu = QMenu()
@@ -143,8 +147,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
             if img_name and self.currIconType == IconType.APP:
                 self.configShortcutsAction.setIcon(QIcon(img_name))
+                self.editAction.setIcon(QIcon())
             else:
                 self.configShortcutsAction.setIcon(QIcon())
+                self.editAction.setIcon(QIcon(img_name))
 
             cmenu.exec(QCursor.pos())
 
@@ -183,12 +189,6 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
     def on_client_connected(self):
         self.broadcaster.stop_server_broadcast()
-
-        # self.model.setFilter("1 = 0")
-        # self.model.select()
-        # self.pagesWidget.setCurrentIndex(PageIndexes.TEST.value)
-        # self.detectTimer.timeout.connect(self.on_detect_timer_timeout)
-        # self.detectTimer.start(500)
 
     def on_detect_timer_timeout(self):
         self.appDetector.get_active_window_name()
@@ -257,6 +257,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.model.setFilter("Type='%s'" % IconType.APP.value)
             self.model.select()
             self.shortcutConfigBtn.setVisible(True)
+            self.editIconBtn.setIcon(QIcon())
+            self.iconBtnsWidget.setCurrentIndex(0)
 
     def mousePressEvent(self, e):
         self.iconBtnsWidget.setCurrentIndex(0)
