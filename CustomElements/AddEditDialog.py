@@ -1,11 +1,11 @@
 from enum import Enum
-from tkinter import image_names
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer, QDir
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QWidget, QSizePolicy, QFormLayout, \
-    QLineEdit, QSpacerItem, QDialogButtonBox, QMessageBox
+    QLineEdit, QSpacerItem, QDialogButtonBox, QMessageBox, QPushButton
 
+from UniversalShortcuts.CustomElements.AddImageDialog import AddImageDialog
 from UniversalShortcuts.CustomElements.FocusedAppDetection import AppDetector
 from UniversalShortcuts.CustomElements.ProjectGlobals import IconType, Paths
 from UniversalShortcuts.Models.IconsModel import IconsModel
@@ -25,11 +25,13 @@ class AddEditDialog(QDialog):
         self.appDetector: AppDetector = AppDetector()
         self.defaultName = default_name
         self.parentDefaultName = parent_default_name
+        self.shortcutIconName = None
         self.type = type
         self.dialogButtonBox: QDialogButtonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         self.namePreviewLabel: QLabel = QLabel()
         self.imagePreviewLabel: QLabel = QLabel()
 
+        self.formContentEdit = QLineEdit()
         self.formNameEdit = QLineEdit()
 
         if action == self.Actions.ADD:
@@ -46,6 +48,8 @@ class AddEditDialog(QDialog):
         self.setupUi(type, action)
         self.configure(action, type)
 
+        print("Add Edit Dialog: ImagePreviewLabel:", )
+
     def configure(self, action:Actions = Actions.ADD, type: IconType = IconType.APP):
         if action == self.Actions.ADD and type == IconType.APP:
                 self.detectionTimer = QTimer(self)
@@ -58,8 +62,13 @@ class AddEditDialog(QDialog):
                 self.formNameEdit.setText(icon_name)
                 if img_name:
                     icon_pmap = QPixmap()
-                    icon_pmap.load(Paths.ICON_FOLDER.value + img_name)
-                    self.imagePreviewLabel.setPixmap(icon_pmap.scaled(80, 80, Qt.AspectRatioMode.KeepAspectRatio))
+                    if type == IconType.APP:
+                        icon_pmap.load(Paths.ICON_FOLDER.value + img_name)
+                        self.imagePreviewLabel.setPixmap(icon_pmap.scaled(80, 80, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+                    elif type == IconType.SHORTCUT:
+                        icon_pmap.load(Paths.SHORTCUT_ICON_FOLDER.value + img_name)
+                        self.shortcutIconName = img_name
+                        self.imagePreviewLabel.setPixmap(icon_pmap.scaled(80, 80, Qt.AspectRatioMode.KeepAspectRatio))
                 if content:
                     self.formContentEdit.setText(content)
             else: self.reject()
@@ -99,9 +108,9 @@ class AddEditDialog(QDialog):
             self.namePreviewLabel.setText(labelName)
 
         # Add preview image and name to QFrame
-        if type == IconType.APP:
-            previewFrame.layout().addWidget(self.imagePreviewLabel)
-            previewFrame.layout().setAlignment(self.imagePreviewLabel, Qt.AlignmentFlag.AlignCenter)
+        #if type == IconType.APP:
+        previewFrame.layout().addWidget(self.imagePreviewLabel)
+        previewFrame.layout().setAlignment(self.imagePreviewLabel, Qt.AlignmentFlag.AlignCenter)
 
         previewFrame.layout().addWidget(self.namePreviewLabel)
         previewFrame.layout().setAlignment(self.namePreviewLabel, Qt.AlignmentFlag.AlignCenter)
@@ -125,14 +134,18 @@ class AddEditDialog(QDialog):
         self.formNameEdit.textChanged.connect(lambda t: self.namePreviewLabel.setText(t))
         formLayout.addRow("Name", self.formNameEdit)
 
+        # Edit line for shortcut content (keystroke)
         if type == IconType.SHORTCUT:
-            self.formContentEdit = QLineEdit()
             formLayout.addRow("Key Combination", self.formContentEdit)
 
-        """
-        Layout that encapsulates both the form layout created above and the
-        QDialogButton widget at the bottom of the dialog
-        """
+        # Select Image button for shortcut icon
+        if type == IconType.SHORTCUT:
+            formSelectImageBtn = QPushButton()
+            formSelectImageBtn.setText("Select..")
+            formSelectImageBtn.clicked.connect(self.on_select_image_btn_clicked)
+            formLayout.addRow("Select Icon", formSelectImageBtn)
+
+        # Layout that encapsulates both the form layout created above and the QDialogButton widget at the bottom of the dialog
         formAndButtonsLayout = QVBoxLayout()
         formAndButtonsLayout.addLayout(formLayout)
 
@@ -145,6 +158,14 @@ class AddEditDialog(QDialog):
 
         self.setLayout(mainLayout)
 
+    def on_select_image_btn_clicked(self):
+        addImageDialog = AddImageDialog(parent=self)
+        if addImageDialog.exec() == QDialog.DialogCode.Accepted:
+            self.shortcutIconName = addImageDialog.iconName
+            iconPath = QDir.current().filePath("ShortcutIcons/" + self.shortcutIconName)
+
+            pixmap = QPixmap(iconPath).scaled(80, 80, Qt.AspectRatioMode.KeepAspectRatio)
+            self.imagePreviewLabel.setPixmap(pixmap)
 
     def detect(self):
         self.appDetector.get_active_window_name()
@@ -163,13 +184,11 @@ class AddEditDialog(QDialog):
     def save(self):
 
         icon_name: str = self.namePreviewLabel.text()
-        imgFileName: str = None
         icon_img: QPixmap = self.imagePreviewLabel.pixmap()
         content: str = None
         if self.type == IconType.SHORTCUT:
             content: str = self.formContentEdit.text()
-        elif self.type == IconType.APP:
-            imgFileName: str = self.namePreviewLabel.text()
+        imgFileName: str = self.namePreviewLabel.text()
 
         if icon_name and ((self.type == IconType.APP and imgFileName) or
                 (self.type == IconType.SHORTCUT and content and self.parentDefaultName)):
@@ -181,7 +200,7 @@ class AddEditDialog(QDialog):
 
             if self.type == IconType.SHORTCUT:
                 self.defaultName = str.join("-", (self.parentDefaultName, icon_name.replace(" ", "-").lower()))
-                imgFileName = None
+                imgFileName = self.shortcutIconName
 
             if IconsModel().exists(self.defaultName):
                 msgBox = QMessageBox()
@@ -189,13 +208,18 @@ class AddEditDialog(QDialog):
                 msgBox.setWindowTitle("Item Conflict")
                 msgBox.setText("Item already exists.\nWould you like to overwrite it?")
                 msgBox.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-                if msgBox.exec():
+                ret_val = msgBox.exec()
+                if ret_val == QMessageBox.StandardButton.Yes:
                     is_ok = True
                 else:
                     is_ok = False
 
             if is_ok:
-                IconsModel().add_item(img_file_name=imgFileName, default_name=self.defaultName, type=self.type, icon_name=icon_name, content=content, parent_id=self.parentDefaultName)
+                IconsModel().add_item(img_file_name=imgFileName,
+                                      default_name=self.defaultName, 
+                                      type=self.type, icon_name=icon_name,
+                                      content=content,
+                                      parent_id=self.parentDefaultName)
 
                 if self.type == IconType.APP:
                     icon_img.save(Paths.ICON_FOLDER.value + imgFileName)
