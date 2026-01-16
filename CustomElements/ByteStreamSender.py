@@ -1,5 +1,3 @@
-from time import sleep
-
 from PyQt6.QtCore import QObject, pyqtSignal, QFile, QByteArray, QIODevice, pyqtSlot
 from PyQt6.QtNetwork import QTcpSocket
 
@@ -18,7 +16,7 @@ class ByteStreamSender(QObject):
         self.numberOfFiles: bytes = len(self.files).to_bytes(4, byteorder='big')
         self.currentFile: QFile = QFile()
         self.currentFileSize: int = 0
-        self.currentFileSent: int = 0
+        self.currentFileSentBytes: int = 0
         self.bufferSize: int = 8192
         self.sendingHeader = True
         self.headerSentBytes = 0
@@ -52,7 +50,7 @@ class ByteStreamSender(QObject):
             return
 
         self.currentFileSize = filesize
-        self.currentFileSent = 0
+        self.currentFileSentBytes = 0
         self.sendingHeader = True
         self.headerSentBytes = 0
         self.currentHeader = self.create_file_header(filepath, filesize)
@@ -63,7 +61,9 @@ class ByteStreamSender(QObject):
         filename: str = filepath.split("/")[-1]
         filename_bytes = filename.encode('utf-8')
         filename_length = len(filename_bytes)
-        header = filename_length.to_bytes(4, byteorder='big') + filename_bytes + filesize.to_bytes(8, byteorder='big')
+        header = (filename_length.to_bytes(4, byteorder='big') +
+                  filename_bytes +
+                  filesize.to_bytes(8, byteorder='big'))
         print(f"Created header containing: {filename_length}, {filename}, {filesize}.")
         return QByteArray(header)
 
@@ -92,7 +92,7 @@ class ByteStreamSender(QObject):
             self.send_file_data()
 
     def send_file_data(self):
-        if self.currentFileSent < self.currentFileSize:
+        if self.currentFileSentBytes < self.currentFileSize:
             print("Sending file data.")
             chunk: bytes = self.currentFile.read(self.bufferSize)
             print(f"Read {len(chunk)} bytes from {self.currentFile.fileName()}")
@@ -108,7 +108,7 @@ class ByteStreamSender(QObject):
                 self.errorOccurred.emit("Error writing file data to socket.")
                 return
 
-            self.currentFileSent += written
+            self.currentFileSentBytes += written
             self.totalSent += written
             self.progressed.emit(int((self.totalSent * 100) / self.totalSize))
             self.on_bytes_written()
