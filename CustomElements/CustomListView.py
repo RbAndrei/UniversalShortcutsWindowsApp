@@ -23,24 +23,19 @@ class CustomListView(QListView):
 
     def mousePressEvent(self, e):
         cursor_pos = self.mapFromGlobal(QCursor.pos())
-
         index = self.indexAt(cursor_pos)
-
         if not index.isValid():
             self.clearFocus()
             self.clearSelection()
             self.focusCleared.emit()
-
         super().mousePressEvent(e)
 
     def mouseReleaseEvent(self, e):
         cursor_pos = self.mapFromGlobal(QCursor.pos())
         index = self.indexAt(cursor_pos)
-
         if index.isValid():
-            _, _, default_name, _ = index.data(Qt.ItemDataRole.UserRole)
+            _, _, default_name, _, _ = index.data(Qt.ItemDataRole.UserRole)
             self.iconPressed.emit(default_name, e.button().name)
         else:
             self.emptyPressed.emit(e.button().name)
-
         super().mouseReleaseEvent(e)

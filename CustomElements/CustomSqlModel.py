@@ -11,6 +11,7 @@ class CustomSqlModel(QSqlTableModel):
             icon_name = super().data(self.index(idx.row(), 2))
             default_name = super().data(self.index(idx.row(), 3))
             content = super().data(self.index(idx.row(), 5))
-            return image_name, icon_name, default_name, content
+            icon_type = super().data(self.index(idx.row(), 4))
+            return image_name, icon_name, default_name, content, icon_type
 
         return super().data(idx, role)

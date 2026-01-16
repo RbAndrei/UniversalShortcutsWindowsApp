@@ -140,8 +140,8 @@ class IconsModel(QStandardItemModel):
 
         self.bump_version()
 
-    def get_item(self, default_name: str) -> tuple[str, str, str]:
-        sql="""SELECT ImageName, IconName, Content FROM Icons WHERE DefaultName = :default_name"""
+    def get_item(self, default_name: str) -> tuple[str, str, str] | None:
+        sql= """SELECT ImageName, IconName, Content FROM Icons WHERE DefaultName = :default_name"""
 
         query = QSqlQuery()
         query.prepare(sql)
@@ -155,6 +155,27 @@ class IconsModel(QStandardItemModel):
             print(f"Item {default_name} could not be retrieved.")
 
         return query.value(0), query.value(1), query.value(2)
+
+    def get_icon_images(self, icon_type: str) -> list[str] | None:
+        sql = """SELECT ImageName FROM Icons WHERE Type = :icon_type"""
+
+        query = QSqlQuery()
+        query.prepare(sql)
+        query.bindValue(":icon_type", icon_type)
+
+        if not query.exec():
+            print(f"Getting images of all {icon_type} items failed: ", query.lastError().text())
+            return None
+
+        imageNamesList: list[str] = []
+
+        while query.next():
+            imgName = query.value(0)
+            if imgName and not imgName in imageNamesList:
+                imageNamesList.append(query.value(0))
+
+        return imageNamesList
+
 
     def exists(self, default_name: str) -> bool:
         result: bool = False
